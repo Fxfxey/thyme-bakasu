@@ -195,6 +195,20 @@ jobs:
               ("#ifdef CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER\n#include <linux/susfs.h>",
                "#if defined(CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER) || defined(CONFIG_KSU_SUSFS_SUS_PATH)\n#include <linux/susfs.h>"),
           ])
+
+          # 8. fs/susfs.c: provide missing link symbols expected by latest BakaSU
+          susfs_c = Path("fs/susfs.c")
+          susfs_c_txt = susfs_c.read_text()
+          if "susfs_extra_works" not in susfs_c_txt:
+              susfs_c_txt += (
+                  "\n#include <linux/workqueue.h>\n"
+                  "bool susfs_is_boot_completed_triggered = false;\n"
+                  "static void susfs_extra_works_fn(struct work_struct *w) {}\n"
+                  "DECLARE_WORK(susfs_extra_works, susfs_extra_works_fn);\n"
+                  "int susfs_add_sus_avd_allowed_by_type(u32 s_type, u32 t_type, u32 c_type, u32 orig_avd_allowed) { return 0; }\n"
+                  "int susfs_add_sus_type(const char *secctx, u32 type_value) { return 0; }\n"
+              )
+              susfs_c.write_text(susfs_c_txt)
           print("All BakaSU static_key hooks patched successfully.")
           PY
 
