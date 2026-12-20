@@ -143,11 +143,20 @@ jobs:
                   "\n#ifndef TIF_PROC_NO_SU\n"
                   "#define TIF_PROC_NO_SU 34\n"
                   "#endif\n"
+                  "#ifndef TIF_PROC_UMOUNTED_FOR_ZYGOTE_NEXT\n"
+                  "#define TIF_PROC_UMOUNTED_FOR_ZYGOTE_NEXT 35\n"
+                  "#endif\n"
                   "static inline bool susfs_is_current_proc_no_su(void) {\n"
                   "\treturn test_ti_thread_flag(&current->thread_info, TIF_PROC_NO_SU);\n"
                   "}\n"
                   "static inline void susfs_set_current_proc_no_su(void) {\n"
                   "\tset_ti_thread_flag(&current->thread_info, TIF_PROC_NO_SU);\n"
+                  "}\n"
+                  "static inline void susfs_clear_current_proc_no_su(void) {\n"
+                  "\tclear_ti_thread_flag(&current->thread_info, TIF_PROC_NO_SU);\n"
+                  "}\n"
+                  "static inline void susfs_set_current_proc_umounted_for_zygote_next(void) {\n"
+                  "\tset_ti_thread_flag(&current->thread_info, TIF_PROC_UMOUNTED_FOR_ZYGOTE_NEXT);\n"
                   "}\n"
                   "#endif // #ifndef KSU_SUSFS_DEF_H"
               )
@@ -210,7 +219,8 @@ jobs:
               -e KSU_SUSFS_ENABLE_LOG \
               -e KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS \
               -e KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG \
-              -e KSU_SUSFS_SUS_MAP
+              -e KSU_SUSFS_SUS_MAP \
+              -d KSU_SUSFS_PRIORITY_UID_FILTER
           else
             scripts/config --file out/.config \
               -d KSU_SUSFS \
