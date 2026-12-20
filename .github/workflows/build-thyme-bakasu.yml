@@ -166,6 +166,7 @@ jobs:
       - name: Configure and compile kernel (thyme)
         working-directory: kernel
         run: |
+          sed -i 's/-Wno-default-const-init-var-unsafe//g; s/-Wno-default-const-init-field-unsafe//g' Makefile
           export PATH="$HOME/toolchain/zyc-clang/bin:$PATH"
           MAKE_ARGS="ARCH=arm64 SUBARCH=arm64 O=out CC=clang LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- CROSS_COMPILE_COMPAT=arm-linux-gnueabi- CLANG_TRIPLE=aarch64-linux-gnu-"
 
