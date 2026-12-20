@@ -69,6 +69,74 @@ jobs:
           curl -LSs "https://raw.githubusercontent.com/Baka-SU/BakaSU/main/kernel/setup.sh" \
             | bash -s "${KSU_BRANCH:-main}"
 
+      - name: Adapt SUSFS inline hooks to BakaSU static_key API
+        if: ${{ env.ENABLE_SUSFS == 'true' }}
+        working-directory: kernel
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          def patch_file(path_str, replacements):
+              p = Path(path_str)
+              text = p.read_text()
+              for old, new in replacements:
+                  assert old in text, f"Pattern not found in {path_str}: {old}"
+                  text = text.replace(old, new, 1)
+              p.write_text(text)
+
+          # 1. fs/read_write.c
+          patch_file("fs/read_write.c", [
+              ("extern bool ksu_vfs_read_hook __read_mostly;",
+               "#include <linux/static_key.h>\nextern struct static_key_true ksu_is_init_rc_hook_enabled;"),
+              ("if (unlikely(ksu_vfs_read_hook))",
+               "if (static_branch_unlikely(&ksu_is_init_rc_hook_enabled))"),
+          ])
+
+          # 2. drivers/input/input.c
+          patch_file("drivers/input/input.c", [
+              ("extern bool ksu_input_hook __read_mostly;",
+               "#include <linux/static_key.h>\nextern struct static_key_true ksu_is_input_hook_enabled;"),
+              ("if (unlikely(ksu_input_hook))",
+               "if (static_branch_unlikely(&ksu_is_input_hook_enabled))"),
+          ])
+
+          # 3. fs/exec.c
+          patch_file("fs/exec.c", [
+              ("extern bool ksu_execveat_hook __read_mostly;",
+               "#include <linux/static_key.h>\nextern struct static_key_true ksud_execve_key;"),
+              ("if (unlikely(ksu_execveat_hook))",
+               "if (static_branch_unlikely(&ksud_execve_key))"),
+          ])
+
+          # 4. fs/stat.c: add ksu_handle_vfs_fstat hook in newfstat
+          stat_p = Path("fs/stat.c")
+          stat_txt = stat_p.read_text()
+          if "ksu_handle_vfs_fstat" not in stat_txt:
+              target = "SYSCALL_DEFINE2(newfstat, unsigned int, fd, struct stat __user *, statbuf)\n{\n\tstruct kstat stat;\n\tint error = vfs_fstat(fd, &stat);\n\n\tif (!error)\n\t\terror = cp_new_stat(&stat, statbuf);"
+              replacement = (
+                  "#ifdef CONFIG_KSU_SUSFS\n"
+                  "#include <linux/static_key.h>\n"
+                  "extern struct static_key_true ksu_is_init_rc_hook_enabled;\n"
+                  "extern void ksu_handle_vfs_fstat(int fd, loff_t *kstat_size_ptr);\n"
+                  "#endif\n"
+                  "SYSCALL_DEFINE2(newfstat, unsigned int, fd, struct stat __user *, statbuf)\n"
+                  "{\n"
+                  "\tstruct kstat stat;\n"
+                  "\tint error = vfs_fstat(fd, &stat);\n\n"
+                  "\tif (!error) {\n"
+                  "#ifdef CONFIG_KSU_SUSFS\n"
+                  "\t\tif (static_branch_unlikely(&ksu_is_init_rc_hook_enabled))\n"
+                  "\t\t\tksu_handle_vfs_fstat(fd, &stat.size);\n"
+                  "#endif\n"
+                  "\t\terror = cp_new_stat(&stat, statbuf);\n"
+                  "\t}"
+              )
+              assert target in stat_txt, "newfstat target not found in fs/stat.c"
+              stat_txt = stat_txt.replace(target, replacement, 1)
+              stat_p.write_text(stat_txt)
+          print("All BakaSU static_key hooks patched successfully.")
+          PY
+
       - name: Apply HyperOS / MIUI panel DTS patches
         if: ${{ env.BUILD_MIUI == 'true' }}
         working-directory: kernel
