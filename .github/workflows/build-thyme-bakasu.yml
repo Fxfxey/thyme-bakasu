@@ -189,6 +189,12 @@ jobs:
               assert idx != -1, "#endif not found in include/linux/susfs.h"
               susfs_h_txt = susfs_h_txt[:idx] + shim
               susfs_h.write_text(susfs_h_txt)
+
+          # 7. Fix BakaSU throne_tracker.c missing #include <linux/susfs.h> when PRIORITY_UID_FILTER=n
+          patch_file("KernelSU/kernel/manager/throne_tracker.c", [
+              ("#ifdef CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER\n#include <linux/susfs.h>",
+               "#if defined(CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER) || defined(CONFIG_KSU_SUSFS_SUS_PATH)\n#include <linux/susfs.h>"),
+          ])
           print("All BakaSU static_key hooks patched successfully.")
           PY
 
