@@ -134,6 +134,26 @@ jobs:
               assert target in stat_txt, "newfstat target not found in fs/stat.c"
               stat_txt = stat_txt.replace(target, replacement, 1)
               stat_p.write_text(stat_txt)
+
+          # 5. include/linux/susfs_def.h: add susfs_{is,set}_current_proc_no_su helpers
+          susfs_def = Path("include/linux/susfs_def.h")
+          susfs_txt = susfs_def.read_text()
+          if "susfs_is_current_proc_no_su" not in susfs_txt:
+              helper = (
+                  "\n#ifndef TIF_PROC_NO_SU\n"
+                  "#define TIF_PROC_NO_SU 34\n"
+                  "#endif\n"
+                  "static inline bool susfs_is_current_proc_no_su(void) {\n"
+                  "\treturn test_ti_thread_flag(&current->thread_info, TIF_PROC_NO_SU);\n"
+                  "}\n"
+                  "static inline void susfs_set_current_proc_no_su(void) {\n"
+                  "\tset_ti_thread_flag(&current->thread_info, TIF_PROC_NO_SU);\n"
+                  "}\n"
+                  "#endif // #ifndef KSU_SUSFS_DEF_H"
+              )
+              assert "#endif // #ifndef KSU_SUSFS_DEF_H" in susfs_txt
+              susfs_txt = susfs_txt.replace("#endif // #ifndef KSU_SUSFS_DEF_H", helper, 1)
+              susfs_def.write_text(susfs_txt)
           print("All BakaSU static_key hooks patched successfully.")
           PY
 
